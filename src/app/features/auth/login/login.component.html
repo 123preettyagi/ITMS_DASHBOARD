@@ -1,0 +1,219 @@
+<!-- login.component.html -->
+<div class="login-page">
+  <div class="login-card">
+
+    <!-- Header -->
+    <div class="login-header">
+      <div class="logo-area">
+
+        <!-- ITMS Camera Logo -->
+        <svg
+          class="logo-camera"
+          viewBox="0 0 80 64"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="ITMS camera logo"
+        >
+          <!-- Mount -->
+          <rect x="29" y="42" width="7" height="9" fill="#1e3a5f" />
+          <rect x="20" y="50" width="26" height="6" rx="3" fill="#1e3a5f" />
+
+          <!-- Hood -->
+          <rect x="12" y="12" width="50" height="7" rx="3.5" fill="#2563a6" />
+
+          <!-- Body -->
+          <rect x="14" y="17" width="46" height="26" rx="6" fill="#1e3a5f" />
+
+          <!-- Lens -->
+          <circle cx="62" cy="30" r="11" fill="#2563a6" />
+          <circle cx="62" cy="30" r="7" fill="#0f1f36" />
+          <circle cx="64.5" cy="27.5" r="2" fill="#ffffff" />
+
+          <!-- Signal LEDs -->
+          <circle cx="23" cy="30" r="2.8" fill="#e53935" />
+          <circle cx="32" cy="30" r="2.8" fill="#fb8c00" />
+          <circle cx="41" cy="30" r="2.8" fill="#43a047" />
+        </svg>
+
+        <h1>ITMS Challan</h1>
+        <p class="logo-subtitle">Intelligent Traffic Management System</p>
+      </div>
+    </div>
+
+    <!-- Login Form -->
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+
+      <!-- Email -->
+      <div class="form-group">
+        <label for="username">E-Mail</label>
+
+        <input
+          id="username"
+          type="email"
+          formControlName="username"
+          placeholder="Enter your email"
+          autocomplete="username"
+          [readonly]="isLoading"
+          [class.invalid]="isFieldInvalid('username') || !!emailError"
+          [attr.aria-invalid]="isFieldInvalid('username') || !!emailError"
+        />
+
+        <small class="field-error" *ngIf="showError('username', 'required')">
+          Email is required.
+        </small>
+
+        <small class="field-error" *ngIf="showError('username', 'email')">
+          Please enter a valid email.
+        </small>
+
+        <!-- Wrong email / user not found -->
+        <small class="field-error" *ngIf="emailError" role="alert">
+          {{ emailError }}
+        </small>
+      </div>
+
+      <!-- Password -->
+      <div class="form-group">
+        <label for="password">Password</label>
+
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          [readonly]="isLoading"
+          [class.invalid]="isFieldInvalid('password') || !!passwordError"
+          [attr.aria-invalid]="isFieldInvalid('password') || !!passwordError"
+        />
+
+        <small class="field-error" *ngIf="showError('password', 'required')">
+          Password is required.
+        </small>
+
+        <small class="field-error" *ngIf="showError('password', 'minlength')">
+          Password must contain at least 6 characters.
+        </small>
+
+        <!-- Wrong password -->
+        <small class="field-error" *ngIf="passwordError" role="alert">
+          {{ passwordError }}
+        </small>
+      </div>
+
+      <!-- CAPTCHA -->
+      <div class="form-group captcha-group">
+        <label for="captcha">CAPTCHA</label>
+
+        <div class="captcha-container">
+
+          <!-- CAPTCHA Display -->
+          <div class="captcha-display">
+            <span class="captcha-text">{{ captchaCode }}</span>
+
+            <button
+              type="button"
+              class="refresh-btn"
+              (click)="refreshCaptcha()"
+              aria-label="Refresh CAPTCHA"
+              title="Refresh CAPTCHA"
+              [disabled]="isLoading"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20" height="20"
+                viewBox="0 0 24 24"
+                fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              >
+                <path d="M23 4v6h-6"></path>
+                <path d="M1 20v-6h6"></path>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path>
+                <path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- CAPTCHA Input -->
+          <input
+            id="captcha"
+            type="text"
+            formControlName="captcha"
+            placeholder="Enter CAPTCHA"
+            autocomplete="off"
+            maxlength="8"
+            [readonly]="isLoading"
+            [class.invalid]="isFieldInvalid('captcha') || !!captchaError"
+            [attr.aria-invalid]="isFieldInvalid('captcha') || !!captchaError"
+          />
+
+        </div>
+
+        <small class="field-error" *ngIf="showError('captcha', 'required')">
+          CAPTCHA is required.
+        </small>
+
+        <small class="field-error" *ngIf="captchaError" role="alert">
+          {{ captchaError }}
+        </small>
+      </div>
+
+      <!-- General / combined error banner -->
+      <div *ngIf="errorMessage" class="error-banner" role="alert">
+        {{ errorMessage }}
+      </div>
+
+      <div *ngIf="loginSuccess" class="success-banner" role="status" aria-live="polite">
+        Login Successful! Redirecting to dashboard...
+      </div>
+
+      <!-- Remember Me -->
+      <div class="remember-row">
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            formControlName="rememberMe"
+            [disabled]="isLoading"
+          />
+          Remember Me
+        </label>
+      </div>
+
+      <!-- Login Button -->
+      <button
+        type="submit"
+        class="btn-login"
+        [disabled]="loginForm.invalid || isLoading || loginSuccess"
+      >
+        <span *ngIf="!isLoading && !loginSuccess">Login</span>
+
+        <span *ngIf="isLoading" class="spinner-wrapper">
+          <span class="spinner"></span>
+          Processing...
+        </span>
+
+        <span *ngIf="loginSuccess && !isLoading" class="spinner-wrapper">
+          <span class="spinner"></span>
+          Redirecting...
+        </span>
+      </button>
+
+      <!-- Forgot Password -->
+      <div class="forgot-password-row">
+        <a href="#" class="forgot-link" (click)="forgotPassword($event)">
+          Forgot password?
+        </a>
+      </div>
+
+    </form>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer-links">
+    <a href="#">Terms of Use</a> |
+    <a href="#">Privacy Policy</a> |
+    <a href="#">Copyright Policy</a> |
+    <a href="#">Hyperlink Policy</a> |
+    <a href="#">Contact Us</a>
+  </div>
+</div>

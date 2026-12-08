@@ -1,0 +1,134 @@
+<div class="dashboard-wrapper"
+     [class.dark]="darkMode"
+     [style.--primary]="primaryColor"
+     [style.font-size.px]="fontSize">
+
+  <!-- Utility bar -->
+  <div class="utility-bar">
+    <div class="theme-swatches">
+      @for (c of themes; track c) {
+        <button class="swatch" [style.background]="c"
+                [class.active]="c === primaryColor"
+                (click)="setTheme(c)" aria-label="Theme colour"></button>
+      }
+    </div>
+    <div class="font-controls">
+      <button (click)="changeFont(-1)" aria-label="Decrease font">A<sup>-</sup></button>
+      <button (click)="resetFont()" aria-label="Reset font">A</button>
+      <button (click)="changeFont(1)" aria-label="Increase font">A<sup>+</sup></button>
+    </div>
+    <button class="chip-btn" (click)="toggleDark()" [attr.aria-label]="t('dark')">
+      {{ darkMode ? '☀️' : '🌙' }}
+    </button>
+    <button class="chip-btn" (click)="setLang(lang === 'en' ? 'ta' : 'en')">
+      {{ lang === 'en' ? 'தமிழ்' : 'English' }}
+    </button>
+  </div>
+
+  <!-- Header -->
+  <header class="header-area">
+    <div class="brand">
+      <div class="logo-circle">🛕</div>
+      <div class="logo-text">THIRUKOIL</div>
+      <div class="divider"></div>
+      <div class="dept">
+        <small>{{ t('govt') }}</small>
+        <h1>{{ t('dept') }}</h1>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="page-title">{{ t('dashboard') }}</span>
+      <button class="search-btn" [attr.aria-label]="t('search')">🔍</button>
+    </div>
+  </header>
+
+  <!-- Hero strip -->
+  <section class="hero">
+    <div class="hero-text">
+      <span class="hero-eyebrow">{{ t('dashboard') }}</span>
+      <h2>{{ t('welcome') }}</h2>
+    </div>
+    <div class="hero-orb orb-1"></div>
+    <div class="hero-orb orb-2"></div>
+  </section>
+
+  <main class="content">
+
+    <!-- Summary cards -->
+    <section class="cards-container">
+      @for (card of summaryCards; track card.pill.en; let i = $index) {
+        <div class="summary-card" [style.background]="card.gradient" [style.animation-delay.ms]="i * 80">
+          <span class="glow"></span>
+          <div class="card-top">
+            <span class="icon">{{ card.icon }}</span>
+            <span class="pill">{{ card.pill[lang] }}</span>
+          </div>
+          <div class="card-label">{{ card.label[lang] }}</div>
+          <div class="card-value">{{ card.value }}</div>
+        </div>
+      }
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-container">
+
+      <!-- Doughnut -->
+      <div class="chart-box">
+        <button class="chart-header" (click)="pieOpen = !pieOpen">
+          <span>{{ t('pieTitle') }}</span>
+          <span class="chevron" [class.rotated]="!pieOpen">⌄</span>
+        </button>
+        @if (pieOpen) {
+          <div class="pie-body">
+            <div class="pie-canvas">
+              <canvas baseChart
+                [data]="pieChartData"
+                [options]="pieChartOptions"
+                type="doughnut"></canvas>
+              <div class="pie-center">
+                <strong>{{ districts.length }}</strong>
+                <span>{{ t('districts') }}</span>
+              </div>
+            </div>
+
+            <div class="legend-wrap">
+              <input class="legend-search" type="search"
+                     [placeholder]="t('legendSearch')"
+                     [value]="legendQuery"
+                     (input)="onLegendSearch($any($event.target).value)" />
+              <ul class="legend">
+                @for (item of filteredLegend; track item.name) {
+                  <li><span class="dot" [style.background]="item.color"></span>{{ item.name }}</li>
+                } @empty {
+                  <li class="empty">{{ t('noMatch') }}</li>
+                }
+              </ul>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Bar -->
+      <div class="chart-box">
+        <button class="chart-header" (click)="barOpen = !barOpen">
+          <span>{{ t('barTitle') }}</span>
+          <span class="chevron" [class.rotated]="!barOpen">⌄</span>
+        </button>
+        @if (barOpen) {
+          <div class="bar-wrap">
+            <div class="top-chip">
+              🏆 {{ t('topTaluk') }}: <strong>{{ topTaluk.name }}</strong> ({{ topTaluk.count }})
+            </div>
+            <div class="bar-body">
+              <canvas baseChart
+                [data]="barChartData"
+                [options]="barChartOptions"
+                type="bar"></canvas>
+            </div>
+          </div>
+        }
+      </div>
+
+    </section>
+  </main>
+</div>
