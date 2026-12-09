@@ -1,3 +1,35 @@
+/* ===== Top Banner ===== */
+.gov-banner {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f1f1 60%, #e6e6e6 100%);
+  border-top: 1px solid #ddd;
+  border-bottom: 1px solid #bdbdbd;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.banner-inner {
+  width: 100%;
+  padding: 6px 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.banner-emblem {
+  height: 72px;
+  width: auto;
+  flex-shrink: 0;
+  mix-blend-mode: multiply; /* blends the image background into the gradient */
+}
+
+.banner-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  color: #2b2f36;
+  text-align: right;
+}
 .login-page {
   min-height: 100vh;
   display: flex;
@@ -9,6 +41,7 @@
   box-sizing: border-box;
   font-family: Arial, sans-serif;
 }
+
 
 /* Login Card */
 .login-card {

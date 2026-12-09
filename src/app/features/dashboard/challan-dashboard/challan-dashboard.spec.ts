@@ -1,16 +1,33 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ChallanDashboard } from './challan-dashboard';
+import { AuthService } from '../../../core/services/auth.service';
 
 describe('ChallanDashboard', () => {
   let component: ChallanDashboard;
   let fixture: ComponentFixture<ChallanDashboard>;
+  let auth: AuthService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallanDashboard],
-      providers: [provideCharts(withDefaultRegisterables())]
+      providers: [
+        provideCharts(withDefaultRegisterables()),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
     }).compileComponents();
+
+    auth = TestBed.inject(AuthService);
+    vi.spyOn(auth, 'getUser').mockReturnValue({
+      name: 'Ravi Kumar',
+      email: 'ravi@example.com'
+    });
 
     fixture = TestBed.createComponent(ChallanDashboard);
     component = fixture.componentInstance;
@@ -21,9 +38,31 @@ describe('ChallanDashboard', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should show the profile name and initial', () => {
+    expect(component.displayName).toBe('Ravi Kumar');
+    expect(component.initial).toBe('R');
+  });
+
+  it('should toggle the profile menu', () => {
+    component.toggleProfile(new Event('click'));
+    expect(component.profileOpen).toBe(true);
+    component.closeProfile();
+    expect(component.profileOpen).toBe(false);
+  });
+
+  it('should logout and go to login', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const logoutSpy = vi.spyOn(auth, 'logout').mockImplementation(() => {});
+    component.logout();
+    expect(logoutSpy).toHaveBeenCalled();
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
+  });
+
   it('should switch language', () => {
     component.setLang('ta');
     expect(component.t('dashboard')).toBe('முகப்புப் பலகை');
+    expect(component.t('logout')).toBe('வெளியேறு');
   });
 
   it('should clamp font size', () => {

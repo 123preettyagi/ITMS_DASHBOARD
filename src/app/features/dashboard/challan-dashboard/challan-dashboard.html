@@ -36,9 +36,37 @@
         <h1>{{ t('dept') }}</h1>
       </div>
     </div>
+
     <div class="actions">
-      <span class="page-title">{{ t('dashboard') }}</span>
-      <button class="search-btn" [attr.aria-label]="t('search')">🔍</button>
+      <!-- Profile + Logout -->
+      <div class="profile">
+        <button class="profile-btn"
+                type="button"
+                (click)="toggleProfile($event)"
+                [attr.aria-expanded]="profileOpen"
+                aria-haspopup="menu">
+          <span class="avatar">{{ initial }}</span>
+          <span class="profile-name">{{ displayName }}</span>
+          <span class="chevron small" [class.rotated]="profileOpen">⌄</span>
+        </button>
+
+        @if (profileOpen) {
+          <div class="profile-menu" role="menu" (click)="$event.stopPropagation()">
+            <div class="profile-info">
+              <span class="avatar large">{{ initial }}</span>
+              <div class="profile-text">
+                <strong>{{ displayName }}</strong>
+                @if (user?.email) { <small>{{ user?.email }}</small> }
+                @if (user?.role) { <small class="role">{{ user?.role }}</small> }
+              </div>
+            </div>
+            <button class="logout-btn" type="button" role="menuitem" (click)="logout()">
+              <span>🚪</span>
+              <span>{{ t('logout') }}</span>
+            </button>
+          </div>
+        }
+      </div>
     </div>
   </header>
 

@@ -1,7 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, HostListener } from '@angular/core';
+import { Router } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { Chart, ChartConfiguration, ChartData, registerables } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
+import { AuthService, UserProfile } from '../../../core/services/auth.service';
 
 // Register ALL controllers/elements/scales (doughnut, bar, arc, etc.) + datalabels plugin once
 Chart.register(...registerables, ChartDataLabels);
@@ -25,6 +27,10 @@ interface SummaryCard {
 })
 export class ChallanDashboard {
 
+  constructor(private auth: AuthService, private router: Router) {
+    this.user = this.auth.getUser();
+  }
+
   // ---------- UI state ----------
   lang: Lang = 'en';
   fontSize = 14;
@@ -33,6 +39,35 @@ export class ChallanDashboard {
   pieOpen = true;
   barOpen = true;
   legendQuery = '';
+
+  // ---------- Profile ----------
+  user: UserProfile | null = null;
+  profileOpen = false;
+
+  get displayName(): string {
+    return this.user?.name?.trim() || this.t('guest');
+  }
+
+  get initial(): string {
+    return this.displayName.charAt(0).toUpperCase();
+  }
+
+  toggleProfile(event: Event) {
+    event.stopPropagation();           // keep the document click handler from closing it right away
+    this.profileOpen = !this.profileOpen;
+  }
+
+  @HostListener('document:click')
+  closeProfile() { this.profileOpen = false; }
+
+  @HostListener('document:keydown.escape')
+  onEscape() { this.profileOpen = false; }
+
+  logout() {
+    this.profileOpen = false;
+    this.auth.logout();
+    this.router.navigate(['/login']);  // change if your login route path is different
+  }
 
   readonly themes = ['#1565c0', '#c62828', '#0e5a73', '#4a148c', '#1b5e20', '#37474f'];
 
@@ -48,7 +83,9 @@ export class ChallanDashboard {
     districts:    { en: 'Districts', ta: 'மாவட்டங்கள்' },
     topTaluk:     { en: 'Top taluk', ta: 'முதல் வட்டம்' },
     noMatch:      { en: 'No district found', ta: 'மாவட்டம் இல்லை' },
-    dark:         { en: 'Dark mode', ta: 'இருள் பயன்முறை' }
+    dark:         { en: 'Dark mode', ta: 'இருள் பயன்முறை' },
+    logout:       { en: 'Logout', ta: 'வெளியேறு' },
+    guest:        { en: 'Guest', ta: 'விருந்தினர்' }
   };
 
   t(key: keyof typeof this.text): string {
