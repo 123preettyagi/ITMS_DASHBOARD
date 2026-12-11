@@ -3,6 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
+import { EndpointService } from './enpoint.service';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -23,17 +24,15 @@ export interface UserProfile {
   role?: string;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly baseUrl = 'http://localhost:8080/api/auth';
   private readonly TOKEN_KEY = 'token';
   private readonly USER_KEY = 'user';
 
   constructor(
     private http: HttpClient,
-    @Inject(PLATFORM_ID) private platformId: object
+    @Inject(PLATFORM_ID) private platformId: object,
+    private endpoints: EndpointService
   ) {}
 
   // Storage only exists in the browser (this project has SSR files, so guard it)
@@ -42,8 +41,8 @@ export class AuthService {
   }
 
   login(email: string, password: string): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/login`, { email, password }).pipe(
-      tap(raw => console.log('🔍 [AuthService] Raw Backend Response:', raw)),
+    return this.http.post<any>(this.endpoints.auth.login, { email, password }).pipe(
+      tap(raw => console.log('?? [AuthService] Raw Backend Response:', raw)),
       catchError(this.handleError)
     );
   }
@@ -126,7 +125,7 @@ export class AuthService {
   }
 
   private handleError(err: HttpErrorResponse) {
-    console.error('🔍 [AuthService] Login Error:', err.status, err.error);
+    console.error('?? [AuthService] Login Error:', err.status, err.error);
     return throwError(() => err);
   }
 }

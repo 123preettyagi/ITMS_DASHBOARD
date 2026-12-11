@@ -1,162 +1,128 @@
-<div class="dashboard-wrapper"
-     [class.dark]="darkMode"
-     [style.--primary]="primaryColor"
-     [style.font-size.px]="fontSize">
-
-  <!-- Utility bar -->
-  <div class="utility-bar">
-    <div class="theme-swatches">
-      @for (c of themes; track c) {
-        <button class="swatch" [style.background]="c"
-                [class.active]="c === primaryColor"
-                (click)="setTheme(c)" aria-label="Theme colour"></button>
+<div class="dashboard">
+  <header class="topbar">
+    <div>
+      <h1>Dashboard</h1>
+      @if (user) {
+        <p>Welcome, {{ user.name }}@if (user.role) { · {{ user.role }} }</p>
       }
     </div>
-    <div class="font-controls">
-      <button (click)="changeFont(-1)" aria-label="Decrease font">A<sup>-</sup></button>
-      <button (click)="resetFont()" aria-label="Reset font">A</button>
-      <button (click)="changeFont(1)" aria-label="Increase font">A<sup>+</sup></button>
-    </div>
-    <button class="chip-btn" (click)="toggleDark()" [attr.aria-label]="t('dark')">
-      {{ darkMode ? '☀️' : '🌙' }}
-    </button>
-    <button class="chip-btn" (click)="setLang(lang === 'en' ? 'ta' : 'en')">
-      {{ lang === 'en' ? 'தமிழ்' : 'English' }}
-    </button>
-  </div>
-
-  <!-- Header -->
-  <header class="header-area">
-    <div class="brand">
-      <div class="logo-circle">🛕</div>
-      <div class="logo-text">THIRUKOIL</div>
-      <div class="divider"></div>
-      <div class="dept">
-        <small>{{ t('govt') }}</small>
-        <h1>{{ t('dept') }}</h1>
-      </div>
-    </div>
-
     <div class="actions">
-      <!-- Profile + Logout -->
-      <div class="profile">
-        <button class="profile-btn"
-                type="button"
-                (click)="toggleProfile($event)"
-                [attr.aria-expanded]="profileOpen"
-                aria-haspopup="menu">
-          <span class="avatar">{{ initial }}</span>
-          <span class="profile-name">{{ displayName }}</span>
-          <span class="chevron small" [class.rotated]="profileOpen">⌄</span>
-        </button>
-
-        @if (profileOpen) {
-          <div class="profile-menu" role="menu" (click)="$event.stopPropagation()">
-            <div class="profile-info">
-              <span class="avatar large">{{ initial }}</span>
-              <div class="profile-text">
-                <strong>{{ displayName }}</strong>
-                @if (user?.email) { <small>{{ user?.email }}</small> }
-                @if (user?.role) { <small class="role">{{ user?.role }}</small> }
-              </div>
-            </div>
-            <button class="logout-btn" type="button" role="menuitem" (click)="logout()">
-              <span>🚪</span>
-              <span>{{ t('logout') }}</span>
-            </button>
-          </div>
-        }
-      </div>
+      <button type="button" (click)="reload()" [disabled]="loading">Refresh</button>
+      <button type="button" class="ghost" (click)="logout()">Logout</button>
     </div>
   </header>
 
-  <!-- Hero strip -->
-  <section class="hero">
-    <div class="hero-text">
-      <span class="hero-eyebrow">{{ t('dashboard') }}</span>
-      <h2>{{ t('welcome') }}</h2>
-    </div>
-    <div class="hero-orb orb-1"></div>
-    <div class="hero-orb orb-2"></div>
-  </section>
+  @if (error) {
+    <div class="alert">{{ error }}</div>
+  }
 
-  <main class="content">
-
-    <!-- Summary cards -->
-    <section class="cards-container">
-      @for (card of summaryCards; track card.pill.en; let i = $index) {
-        <div class="summary-card" [style.background]="card.gradient" [style.animation-delay.ms]="i * 80">
-          <span class="glow"></span>
-          <div class="card-top">
-            <span class="icon">{{ card.icon }}</span>
-            <span class="pill">{{ card.pill[lang] }}</span>
-          </div>
-          <div class="card-label">{{ card.label[lang] }}</div>
-          <div class="card-value">{{ card.value }}</div>
+  <!-- Header stats (renders as soon as its own endpoint returns) -->
+  @if (headerStats.length) {
+    <section class="pills">
+      @for (s of headerStats; track s.label) {
+        <div class="pill">
+          <span>{{ s.label }}</span>
+          <strong>{{ s.value }}</strong>
         </div>
       }
     </section>
+  }
 
-    <!-- Charts -->
-    <section class="charts-container">
-
-      <!-- Doughnut -->
-      <div class="chart-box">
-        <button class="chart-header" (click)="pieOpen = !pieOpen">
-          <span>{{ t('pieTitle') }}</span>
-          <span class="chevron" [class.rotated]="!pieOpen">⌄</span>
-        </button>
-        @if (pieOpen) {
-          <div class="pie-body">
-            <div class="pie-canvas">
-              <canvas baseChart
-                [data]="pieChartData"
-                [options]="pieChartOptions"
-                type="doughnut"></canvas>
-              <div class="pie-center">
-                <strong>{{ districts.length }}</strong>
-                <span>{{ t('districts') }}</span>
-              </div>
-            </div>
-
-            <div class="legend-wrap">
-              <input class="legend-search" type="search"
-                     [placeholder]="t('legendSearch')"
-                     [value]="legendQuery"
-                     (input)="onLegendSearch($any($event.target).value)" />
-              <ul class="legend">
-                @for (item of filteredLegend; track item.name) {
-                  <li><span class="dot" [style.background]="item.color"></span>{{ item.name }}</li>
-                } @empty {
-                  <li class="empty">{{ t('noMatch') }}</li>
-                }
-              </ul>
-            </div>
-          </div>
+  <!-- Summary cards: show a light skeleton while loading, then values -->
+  <section class="cards">
+    @for (c of cards; track c.key) {
+      <div class="card">
+        <span class="label">{{ c.label }}</span>
+        @if (loadingSummary) {
+          <strong class="value skeleton" aria-hidden="true">—</strong>
+        } @else {
+          <strong class="value">{{ formatValue(c) }}</strong>
         }
       </div>
+    }
+  </section>
 
-      <!-- Bar -->
-      <div class="chart-box">
-        <button class="chart-header" (click)="barOpen = !barOpen">
-          <span>{{ t('barTitle') }}</span>
-          <span class="chevron" [class.rotated]="!barOpen">⌄</span>
-        </button>
-        @if (barOpen) {
-          <div class="bar-wrap">
-            <div class="top-chip">
-              🏆 {{ t('topTaluk') }}: <strong>{{ topTaluk.name }}</strong> ({{ topTaluk.count }})
-            </div>
-            <div class="bar-body">
-              <canvas baseChart
-                [data]="barChartData"
-                [options]="barChartOptions"
-                type="bar"></canvas>
-            </div>
-          </div>
+  <!-- Highlights -->
+  @if (highlights.length) {
+    <section class="panel">
+      <h2>Highlights</h2>
+      <ul class="kv">
+        @for (h of highlights; track h.label) {
+          <li>
+            <span>{{ h.label }}</span>
+            <strong>{{ h.value }}</strong>
+          </li>
         }
-      </div>
-
+      </ul>
     </section>
-  </main>
+  }
+
+  <div class="grid">
+    <!-- Top districts -->
+    <section class="panel">
+      <h2>Top Districts</h2>
+      @if (loadingTop) {
+        <p class="loading">Loading…</p>
+      } @else if (!topDistricts.length) {
+        <p class="empty">No data available.</p>
+      } @else {
+        @for (d of topDistricts; track d.name) {
+          <div class="bar-row">
+            <span class="bar-name">{{ d.name }}</span>
+            <div class="bar">
+              <div class="fill" [style.width.%]="barWidth(d, maxTopCount)"></div>
+            </div>
+            <span class="bar-val">{{ d.templeCount }}</span>
+          </div>
+        }
+      }
+    </section>
+
+    <!-- Chennai taluks -->
+    <section class="panel">
+      <h2>Chennai Taluks</h2>
+      @if (loadingTaluks) {
+        <p class="loading">Loading…</p>
+      } @else if (!chennaiTaluks.length) {
+        <p class="empty">No data available.</p>
+      } @else {
+        @for (t of chennaiTaluks; track t.name) {
+          <div class="bar-row">
+            <span class="bar-name">{{ t.name }}</span>
+            <div class="bar">
+              <div class="fill alt" [style.width.%]="barWidth(t, maxTalukCount)"></div>
+            </div>
+            <span class="bar-val">{{ t.templeCount }}</span>
+          </div>
+        }
+      }
+    </section>
+  </div>
+
+  <!-- All districts with search -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Temples by District</h2>
+      <input
+        type="search"
+        placeholder="Search district…"
+        [value]="searchText"
+        (input)="onSearch($any($event.target).value)" />
+    </div>
+    @if (loadingDistricts) {
+      <p class="loading">Loading…</p>
+    } @else if (!districts.length) {
+      <p class="empty">No districts found.</p>
+    } @else {
+      @for (d of districts; track d.name) {
+        <div class="bar-row">
+          <span class="bar-name">{{ d.name }}</span>
+          <div class="bar">
+            <div class="fill" [style.width.%]="barWidth(d, maxDistrictCount)"></div>
+          </div>
+          <span class="bar-val">{{ d.templeCount }}</span>
+        </div>
+      }
+    }
+  </section>
 </div>
