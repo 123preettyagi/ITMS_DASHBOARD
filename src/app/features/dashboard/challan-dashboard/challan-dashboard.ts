@@ -29,6 +29,10 @@ import { DashboardSummary, SummaryKey, TempleCount } from '../../../core/service
 interface SummaryCard {
   key: SummaryKey;
   label: string;
+  /** Small pill shown at the top-right of the stat card. */
+  pill: string;
+  /** Colour tone of the gradient card. */
+  tone: 'blue' | 'green' | 'violet' | 'orange' | 'pink' | 'teal';
   isMoney: boolean;
 }
 
@@ -37,7 +41,23 @@ interface Pair {
   value: string;
 }
 
+interface LegendItem {
+  name: string;
+  color: string;
+}
+
 const REQUEST_TIMEOUT_MS = 15000;
+
+/** Colours used for donut slices / legend chips / top-5 bars. */
+const DONUT_PALETTE = [
+  '#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#f59e0b', '#10b981',
+  '#14b8a6', '#06b6d4', '#3b82f6', '#ef4444', '#a855f7', '#84cc16',
+  '#f43f5e', '#0ea5e9', '#eab308', '#22c55e', '#d946ef', '#fb7185',
+  '#64748b', '#0891b2', '#be123c', '#7c3aed', '#ca8a04', '#059669',
+  '#db2777', '#2563eb', '#65a30d', '#c026d3', '#0284c7', '#dc2626',
+  '#9333ea', '#16a34a', '#e11d48', '#0d9488', '#4f46e5', '#ea580c',
+  '#475569', '#0f766e',
+];
 
 @Component({
   selector: 'app-challan-dashboard',
@@ -53,13 +73,17 @@ export class ChallanDashboard implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly cards: SummaryCard[] = [
-    { key: 'totalTemples',       label: 'Total Temples',       isMoney: false },
-    { key: 'bookingAmount',      label: 'Booking Amount',      isMoney: true },
-    { key: 'generalDonation',    label: 'General Donation',    isMoney: true },
-    { key: 'annadhanamDonation', label: 'Annadhanam Donation', isMoney: true },
-    { key: 'thiruppaniDonation', label: 'Thiruppani Donation', isMoney: true },
-    { key: 'auctionCollection',  label: 'Auction Collection',  isMoney: true },
+    { key: 'totalTemples',       label: 'Total Temples',       pill: 'Temples',                 tone: 'blue',   isMoney: false },
+    { key: 'bookingAmount',      label: 'Booking Amount',      pill: 'Booking Services',        tone: 'green',  isMoney: true  },
+    { key: 'generalDonation',    label: 'General Donation',    pill: 'General Donation',        tone: 'violet', isMoney: true  },
+    { key: 'annadhanamDonation', label: 'Annadhanam Donation', pill: 'Annadhanam Donation',     tone: 'orange', isMoney: true  },
+    { key: 'thiruppaniDonation', label: 'Thiruppani Donation', pill: 'Thiruppani Donation',     tone: 'pink',   isMoney: true  },
+    { key: 'auctionCollection',  label: 'Auction Collection',  pill: 'DCB / Auction Collection', tone: 'teal',  isMoney: true  },
   ];
+
+  /** Decorative mini bar-chart heights (in %) shown at the bottom of each stat card. */
+  readonly miniBars = [34, 52, 44, 66, 58, 76, 64, 82, 70, 88];
+  readonly palette = DONUT_PALETTE;
 
   user: UserProfile | null = null;
   error = '';
@@ -80,8 +104,16 @@ export class ChallanDashboard implements OnInit, OnDestroy {
   topDistricts: TempleCount[] = [];
   chennaiTaluks: TempleCount[] = [];
 
+  // Donut / legend state.
+  donutGradient = 'conic-gradient(#e2e8f0 0% 100%)';
+  districtLegend: LegendItem[] = [];
+  districtTotal = 0;
+
+  // Chennai taluk helpers.
+  topTaluk: TempleCount | null = null;
+  chennaiTotal = 0;
+
   // Per-list maxima, precomputed once when data arrives.
-  // Previously barWidth() recomputed this for every row on every render (O(n²)).
   maxDistrictCount = 1;
   maxTopCount = 1;
   maxTalukCount = 1;
@@ -103,6 +135,11 @@ export class ChallanDashboard implements OnInit, OnDestroy {
       this.loadingTop ||
       this.loadingTaluks
     );
+  }
+
+  get userInitial(): string {
+    const name = this.user?.name?.trim();
+    return (name ? name.charAt(0) : 'U').toUpperCase();
   }
 
   ngOnInit(): void {
@@ -135,6 +172,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
         if (res) {
           this.districts = this.toCounts(res);
           this.maxDistrictCount = this.computeMax(this.districts);
+          this.buildDonut(this.districts);
         }
         this.cdr.markForCheck();
       });
@@ -215,6 +253,11 @@ export class ChallanDashboard implements OnInit, OnDestroy {
       d => {
         this.chennaiTaluks = this.toCounts(d);
         this.maxTalukCount = this.computeMax(this.chennaiTaluks);
+        this.chennaiTotal = this.chennaiTaluks.reduce((sum, t) => sum + t.templeCount, 0);
+        this.topTaluk = this.chennaiTaluks.reduce<TempleCount | null>(
+          (best, t) => (!best || t.templeCount > best.templeCount ? t : best),
+          null,
+        );
       },
     );
   }
@@ -330,16 +373,65 @@ export class ChallanDashboard implements OnInit, OnDestroy {
       }));
   }
 
+  // ---------- donut chart ----------
+
+  /** Builds a conic-gradient + legend colours from the district counts. */
+  private buildDonut(list: TempleCount[]): void {
+    const total = list.reduce((sum, d) => sum + Math.max(0, d.templeCount), 0);
+    this.districtTotal = total;
+
+    if (!list.length || total <= 0) {
+      this.donutGradient = 'conic-gradient(#e2e8f0 0% 100%)';
+      this.districtLegend = [];
+      return;
+    }
+
+    const stops: string[] = [];
+    const legend: LegendItem[] = [];
+    let acc = 0;
+
+    list.forEach((d, i) => {
+      const color = DONUT_PALETTE[i % DONUT_PALETTE.length];
+      const start = (acc / total) * 100;
+      acc += Math.max(0, d.templeCount);
+      const end = (acc / total) * 100;
+      stops.push(`${color} ${start.toFixed(3)}% ${end.toFixed(3)}%`);
+      legend.push({ name: d.name, color });
+    });
+
+    this.donutGradient = `conic-gradient(${stops.join(', ')})`;
+    this.districtLegend = legend;
+  }
+
   // ---------- template helpers ----------
 
   formatValue(card: SummaryCard): string {
     const v = Number(this.summary[card.key] ?? 0);
-    return card.isMoney ? '₹' + v.toLocaleString('en-IN') : v.toLocaleString('en-IN');
+    if (!card.isMoney) return v.toLocaleString('en-IN');
+    return '₹ ' + this.compactAmount(v);
+  }
+
+  private compactAmount(v: number): string {
+    if (!Number.isFinite(v) || v <= 0) return '0';
+    if (v >= 1e7) return (v / 1e7).toFixed(2) + ' Cr';
+    if (v >= 1e5) return (v / 1e5).toFixed(2) + ' L';
+    return v.toLocaleString('en-IN');
   }
 
   /** Cheap: max is precomputed, so this is O(1) per bar. */
   barWidth(item: TempleCount, max: number): number {
     return max > 0 ? (item.templeCount / max) * 100 : 0;
+  }
+
+  /** Share of the total temple count (used by "Top 5 Districts by Share"). */
+  sharePct(count: number): string {
+    const total = this.summary.totalTemples > 0 ? this.summary.totalTemples : this.districtTotal;
+    return total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
+  }
+
+  /** Pixel height for a column in the Chennai-taluk chart. */
+  columnHeight(count: number, max: number): number {
+    return max > 0 ? Math.max(10, Math.round((count / max) * 165)) : 10;
   }
 
   private computeMax(list: TempleCount[]): number {

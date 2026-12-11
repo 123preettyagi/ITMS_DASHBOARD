@@ -1,128 +1,259 @@
 <div class="dashboard">
+
+  <!-- ===================== Top bar ===================== -->
   <header class="topbar">
-    <div>
-      <h1>Dashboard</h1>
-      @if (user) {
-        <p>Welcome, {{ user.name }}@if (user.role) { · {{ user.role }} }</p>
-      }
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2 8 6h8l-4-4zM7 7h10v2H7zM5 10h14v11h-4v-6H9v6H5V10zM2 21h20v2H2z" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">THIRUKOIL</span>
+        <span class="brand-divider"></span>
+        <div class="brand-sub">
+          <span class="brand-gov">Government of Tamil Nadu</span>
+          <span class="brand-dept">Hindu Religious &amp; Charitable Endowments Department</span>
+        </div>
+      </div>
     </div>
-    <div class="actions">
-      <button type="button" (click)="reload()" [disabled]="loading">Refresh</button>
-      <button type="button" class="ghost" (click)="logout()">Logout</button>
+
+    <div class="topbar-actions">
+      <span class="live"><i></i>LIVE</span>
+
+      @if (user) {
+        <span class="user-chip">
+          <span class="avatar">{{ userInitial }}</span>
+          <span class="user-name">{{ user.name }}</span>
+          <span class="caret">▾</span>
+        </span>
+      }
+
+      <button type="button" class="icon-btn" (click)="reload()" [disabled]="loading" title="Refresh data" aria-label="Refresh data">⟳</button>
+      <button type="button" class="ghost-btn" (click)="logout()">Logout</button>
     </div>
   </header>
 
   @if (error) {
-    <div class="alert">{{ error }}</div>
+    <div class="alert-wrap">
+      <div class="alert">{{ error }}</div>
+    </div>
   }
 
-  <!-- Header stats (renders as soon as its own endpoint returns) -->
-  @if (headerStats.length) {
-    <section class="pills">
-      @for (s of headerStats; track s.label) {
-        <div class="pill">
-          <span>{{ s.label }}</span>
-          <strong>{{ s.value }}</strong>
-        </div>
+  <!-- ===================== Hero + stat cards ===================== -->
+  <section class="hero">
+    @if (headerStats.length) {
+      <div class="hero-chips">
+        @for (s of headerStats; track s.label) {
+          <span class="hero-chip">{{ s.label }} <strong>{{ s.value }}</strong></span>
+        }
+      </div>
+    }
+
+    <div class="stat-grid">
+      @for (c of cards; track c.key) {
+        <article [class]="'stat-card tone-' + c.tone">
+          <div class="stat-top">
+            <span class="stat-icon">
+              @switch (c.key) {
+                @case ('totalTemples') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 8 6h8l-4-4zM7 7h10v2H7zM5 10h14v11h-4v-6H9v6H5V10zM2 21h20v2H2z"/></svg>
+                }
+                @case ('bookingAmount') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zM6 9v11h12V9H6zm2 2h3v3H8v-3zm5 0h3v3h-3v-3z"/></svg>
+                }
+                @case ('generalDonation') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S3 15.3 3 9.5C3 6.5 5.2 4 8 4c1.8 0 3.2 1 4 2.4C12.8 5 14.2 4 16 4c2.8 0 5 2.5 5 5.5C21 15.3 12 21 12 21z"/></svg>
+                }
+                @case ('annadhanamDonation') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM2 21h20v2H2v-2zM8 3c0 1.5 1 2 1 3.5S8 8.5 8 10h2c0-1.5-1-2-1-3.5S10 4.5 10 3H8zm6 0c0 1.5 1 2 1 3.5S14 8.5 14 10h2c0-1.5-1-2-1-3.5S16 4.5 16 3h-2z"/></svg>
+                }
+                @case ('thiruppaniDonation') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2 22 9l-3 3-7-7 3-3zM11.5 7.5 16.5 12.5 9 20H4v-5l7.5-7.5z"/></svg>
+                }
+                @default {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2l8 8-3 3-8-8 3-3zM10 6l8 8-2 2-8-8 2-2zM3 20l7-7 2 2-7 7H3v-2z"/></svg>
+                }
+              }
+            </span>
+            <span class="stat-pill">{{ c.pill }}</span>
+          </div>
+
+          <span class="stat-caption">{{ c.isMoney ? 'Total Amount (₹)' : 'Total No of Temples' }}</span>
+
+          @if (loadingSummary) {
+            <span class="stat-value skeleton" aria-hidden="true">—</span>
+          } @else {
+            <span class="stat-value">{{ formatValue(c) }}</span>
+          }
+
+          <div class="stat-bars" aria-hidden="true">
+            @for (b of miniBars; track $index) {
+              <i [style.height.%]="b"></i>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <!-- ===================== Highlights ===================== -->
+  @if (highlights.length) {
+    <section class="highlights-row">
+      @for (h of highlights; track h.label) {
+        <article class="highlight-card">
+          <span class="highlight-icon">
+            @switch ($index % 3) {
+              @case (0) {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7zm0 4.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"/></svg>
+              }
+              @case (1) {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2h3v3a5 5 0 0 1-5 5h-.4A5 5 0 0 1 13 14.6V18h3v3H8v-3h3v-3.4A5 5 0 0 1 8.4 12H8a5 5 0 0 1-5-5V4h3V2zM5 6v1a3 3 0 0 0 1 2.2V6H5zm14 0h-1v3.2A3 3 0 0 0 19 7V6h-1z"/></svg>
+              }
+              @default {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C7 2 3 6 3 11c5 0 9-4 9-9zm0 0c5 0 9 4 9 9-5 0-9-4-9-9zm-1 11v9h2v-9h-2z"/></svg>
+              }
+            }
+          </span>
+          <span class="highlight-text">
+            <span>{{ h.label }}</span>
+            <strong>{{ h.value }}</strong>
+          </span>
+        </article>
       }
     </section>
   }
 
-  <!-- Summary cards: show a light skeleton while loading, then values -->
-  <section class="cards">
-    @for (c of cards; track c.key) {
-      <div class="card">
-        <span class="label">{{ c.label }}</span>
-        @if (loadingSummary) {
-          <strong class="value skeleton" aria-hidden="true">—</strong>
+  <!-- ===================== Charts ===================== -->
+  <section class="charts-grid">
+
+    <!-- District donut -->
+    <article class="panel">
+      <header class="panel-header">
+        <span class="panel-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
+        </span>
+        <h2>District wise number of Religious Temples in Tamil Nadu {{ summary.totalTemples }}</h2>
+        <span class="panel-toggle" aria-hidden="true">⌄</span>
+      </header>
+
+      <div class="panel-body">
+        <div class="donut-wrap">
+          <div class="donut" [style.background]="donutGradient">
+            <div class="donut-hole">
+              <strong>{{ districts.length }}</strong>
+              <span>DISTRICTS</span>
+            </div>
+          </div>
+
+          <div class="legend-area">
+            <input
+              type="search"
+              placeholder="Search district…"
+              [value]="searchText"
+              (input)="onSearch($any($event.target).value)" />
+
+            @if (loadingDistricts && !districtLegend.length) {
+              <p class="empty small">Loading districts…</p>
+            } @else if (!districtLegend.length) {
+              <p class="empty small">No districts found.</p>
+            } @else {
+              <div class="legend-chips">
+                @for (d of districtLegend; track d.name) {
+                  <span class="chip"><i [style.background]="d.color"></i>{{ d.name }}</span>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="top5">
+          <h3>Top 5 Districts by Share</h3>
+          @if (!topDistricts.length) {
+            <p class="empty small">No data available.</p>
+          } @else {
+            @for (d of topDistricts; track d.name; let i = $index) {
+              <div class="top5-row">
+                <span class="rank">
+                  @if (i === 0) { 🏆 } @else { {{ i + 1 }} }
+                </span>
+                <span class="top5-name">{{ d.name }}</span>
+                <span class="top5-track">
+                  <span
+                    class="top5-fill"
+                    [style.width.%]="barWidth(d, maxTopCount)"
+                    [style.background]="palette[i % palette.length]"></span>
+                </span>
+                <span class="top5-pct">{{ sharePct(d.templeCount) }}%</span>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    </article>
+
+    <!-- Chennai taluks -->
+    <article class="panel">
+      <header class="panel-header">
+        <span class="panel-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10H4zm6 0V4h4v16h-4zm6 0v-7h4v7h-4z"/></svg>
+        </span>
+        <h2>Taluk wise number of temples in Chennai ({{ chennaiTotal }})</h2>
+        <span class="panel-toggle" aria-hidden="true">⌄</span>
+      </header>
+
+      <div class="panel-body">
+        @if (loadingTaluks) {
+          <p class="loading">Loading…</p>
+        } @else if (!chennaiTaluks.length) {
+          <p class="empty">No data available.</p>
         } @else {
-          <strong class="value">{{ formatValue(c) }}</strong>
+          @if (topTaluk) {
+            <div class="taluk-badge">🏆 Top taluk: <strong>{{ topTaluk.name }}</strong>&nbsp;({{ topTaluk.templeCount }})</div>
+          }
+
+          <div class="columns-scroll">
+            <div class="columns">
+              @for (t of chennaiTaluks; track t.name) {
+                <div class="col">
+                  <span class="col-val">{{ t.templeCount }}</span>
+                  <div class="col-bar" [style.height.px]="columnHeight(t.templeCount, maxTalukCount)"></div>
+                  <span class="col-name">{{ t.name }}</span>
+                </div>
+              }
+            </div>
+          </div>
         }
       </div>
-    }
+    </article>
   </section>
 
-  <!-- Highlights -->
-  @if (highlights.length) {
-    <section class="panel">
-      <h2>Highlights</h2>
-      <ul class="kv">
-        @for (h of highlights; track h.label) {
-          <li>
-            <span>{{ h.label }}</span>
-            <strong>{{ h.value }}</strong>
-          </li>
-        }
-      </ul>
-    </section>
-  }
+  <!-- ===================== All districts ===================== -->
+  <section class="panel district-panel">
+    <header class="panel-header">
+      <span class="panel-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+      </span>
+      <h2>Temples by District</h2>
+      <span class="panel-toggle" aria-hidden="true">⌄</span>
+    </header>
 
-  <div class="grid">
-    <!-- Top districts -->
-    <section class="panel">
-      <h2>Top Districts</h2>
-      @if (loadingTop) {
+    <div class="panel-body panel-scroll">
+      @if (loadingDistricts && !districts.length) {
         <p class="loading">Loading…</p>
-      } @else if (!topDistricts.length) {
-        <p class="empty">No data available.</p>
+      } @else if (!districts.length) {
+        <p class="empty">No districts found.</p>
       } @else {
-        @for (d of topDistricts; track d.name) {
+        @for (d of districts; track d.name) {
           <div class="bar-row">
             <span class="bar-name">{{ d.name }}</span>
             <div class="bar">
-              <div class="fill" [style.width.%]="barWidth(d, maxTopCount)"></div>
+              <div class="fill" [style.width.%]="barWidth(d, maxDistrictCount)"></div>
             </div>
             <span class="bar-val">{{ d.templeCount }}</span>
           </div>
         }
       }
-    </section>
-
-    <!-- Chennai taluks -->
-    <section class="panel">
-      <h2>Chennai Taluks</h2>
-      @if (loadingTaluks) {
-        <p class="loading">Loading…</p>
-      } @else if (!chennaiTaluks.length) {
-        <p class="empty">No data available.</p>
-      } @else {
-        @for (t of chennaiTaluks; track t.name) {
-          <div class="bar-row">
-            <span class="bar-name">{{ t.name }}</span>
-            <div class="bar">
-              <div class="fill alt" [style.width.%]="barWidth(t, maxTalukCount)"></div>
-            </div>
-            <span class="bar-val">{{ t.templeCount }}</span>
-          </div>
-        }
-      }
-    </section>
-  </div>
-
-  <!-- All districts with search -->
-  <section class="panel">
-    <div class="panel-head">
-      <h2>Temples by District</h2>
-      <input
-        type="search"
-        placeholder="Search district…"
-        [value]="searchText"
-        (input)="onSearch($any($event.target).value)" />
     </div>
-    @if (loadingDistricts) {
-      <p class="loading">Loading…</p>
-    } @else if (!districts.length) {
-      <p class="empty">No districts found.</p>
-    } @else {
-      @for (d of districts; track d.name) {
-        <div class="bar-row">
-          <span class="bar-name">{{ d.name }}</span>
-          <div class="bar">
-            <div class="fill" [style.width.%]="barWidth(d, maxDistrictCount)"></div>
-          </div>
-          <span class="bar-val">{{ d.templeCount }}</span>
-        </div>
-      }
-    }
   </section>
 </div>
