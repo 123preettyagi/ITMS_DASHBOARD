@@ -235,6 +235,7 @@
     </article>
 
     <!-- Taluk chart -->
+     @if(isAdmin){
     <article class="panel"
       [class.collapsed]="isCollapsed('taluk')"
       [class.is-max]="maximizedPanel === 'taluk'"
@@ -298,6 +299,7 @@
         }
       </div>
     </article>
+  }
   </section>
 
   <!-- ===================== All districts ===================== -->

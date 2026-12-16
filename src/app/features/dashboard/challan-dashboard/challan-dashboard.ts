@@ -97,6 +97,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
   readonly palette = DONUT_PALETTE;
 
   user: UserProfile | null = null;
+  role: string | null = null;
   error = '';
   autoRefresh = true;
   refreshing = false;
@@ -161,6 +162,10 @@ export class ChallanDashboard implements OnInit, OnDestroy {
   get districtOptions(): TempleCount[] { return this.allDistricts; }
   get totalDistrictCount(): number { return this.allDistricts.length; }
 
+  get isAdmin(): boolean {
+    return ['ADMIN', 'ROLE_ADMIN'].includes((this.role ?? '').trim().toUpperCase());
+  }
+
   get loading(): boolean {
     return this.loadingHeader || this.loadingSummary || this.loadingHighlights ||
       this.loadingDistricts || this.loadingTop || this.loadingTaluks;
@@ -181,7 +186,20 @@ export class ChallanDashboard implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) return;
     this.user = this.auth.getUser();
+    this.role = localStorage.getItem('role');
+
     const hadCache = this.restoreCache();
+
+    // ADMIN-only sections: keep them cleared for USER.
+    // Districts + Top Districts are now allowed for USER as well.
+    if (!this.isAdmin) {
+      this.highlights = [];
+      this.taluks = [];
+      this.loadingHighlights = false;
+      this.loadingTaluks = false;
+    }
+
+    this.topDistricts = [];
     this.buildDistrictPipeline();
     this.buildTalukPipeline();
     this.loadAll(hadCache);
@@ -204,6 +222,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
   }
 
   onTalukDistrictChange(value: string): void {
+    if (!this.isAdmin) return;
     this.selectedTalukDistrict = value;
     this.loadingTaluks = true;
     this.cdr.markForCheck();
@@ -357,6 +376,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
     this.districtsRefresh$
       .pipe(
         exhaustMap(({ silent, force }) => {
+          // ⬇️ Districts endpoint is now open to USER (backend: hasAnyRole('ADMIN','USER'))
           const cacheFresh = this.allDistricts.length > 0 &&
             Date.now() - this.districtsFetchedAt < DISTRICTS_TTL_MS;
 
@@ -365,7 +385,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
           return this.api.districts('').pipe(
             timeout(REQUEST_TIMEOUT_MS),
             catchError((err: unknown) => {
-              this.handleApiError(err);
+              this.handleApiError(err, 'districts');
               return of(null);
             }),
             map(res => ({ res, silent })),
@@ -393,11 +413,12 @@ export class ChallanDashboard implements OnInit, OnDestroy {
     this.talukRefresh$
       .pipe(
         switchMap(({ silent }) => {
+          if (!this.isAdmin) return of(null);
           if (silent) this.beginSilentRefresh();
           return this.api.taluks(this.selectedTalukDistrict).pipe(
             timeout(REQUEST_TIMEOUT_MS),
             catchError((err: unknown) => {
-              this.handleApiError(err);
+              this.handleApiError(err, 'taluks');
               return of(null);
             }),
             finalize(() => {
@@ -436,7 +457,14 @@ export class ChallanDashboard implements OnInit, OnDestroy {
 
     this.loadSummary(silent);
     this.delayed(stagger,     () => this.loadHeader(silent));
-    this.delayed(stagger * 2, () => this.loadHighlights(silent));
+    this.delayed(stagger * 2, () => {
+      if (this.isAdmin) {
+        this.loadHighlights(silent);
+      } else {
+        this.loadingHighlights = false;
+        this.cdr.markForCheck();
+      }
+    });
     this.delayed(stagger * 3, () => this.loadTop(silent));
     this.delayed(stagger * 4, () => this.loadTaluks(silent));
     this.delayed(stagger * 5, () => this.loadDistricts(silent, force));
@@ -448,33 +476,43 @@ export class ChallanDashboard implements OnInit, OnDestroy {
 
   private loadHeader(silent: boolean): void {
     this.runSection(this.api.headerStats(), v => (this.loadingHeader = v),
-      d => (this.headerStats = this.toPairs(d)), silent);
+      d => (this.headerStats = this.toPairs(d)), silent, 'headerStats');
   }
 
   private loadSummary(silent: boolean): void {
     this.runSection(this.api.summary(), v => (this.loadingSummary = v),
-      d => (this.summary = this.toSummary(d)), silent);
+      d => (this.summary = this.toSummary(d)), silent, 'summary');
   }
 
   private loadHighlights(silent: boolean): void {
     this.runSection(this.api.highlights(), v => (this.loadingHighlights = v),
-      d => (this.highlights = this.toPairs(d)), silent);
+      d => (this.highlights = this.toPairs(d)), silent, 'highlights');
   }
 
   private loadTop(silent: boolean): void {
+    // NOTE: previous debug code (`console.log("test")` + commented-out isAdmin guard)
+    // has been removed. Top districts now loads for all roles.
+    // If your backend `topDistricts` endpoint is ADMIN-only, re-add:
+    //   if (!this.isAdmin) { this.loadingTop = false; this.cdr.markForCheck(); return; }
     this.runSection(this.api.topDistricts(5), v => (this.loadingTop = v),
       d => {
         this.topDistricts = this.toCounts(d);
         this.maxTopCount = this.computeMax(this.topDistricts);
-      }, silent);
+      }, silent, 'topDistricts');
   }
 
   private loadTaluks(silent: boolean): void {
+    if (!this.isAdmin) {
+      this.loadingTaluks = false;
+      this.cdr.markForCheck();
+      return;
+    }
     if (!silent && !this.taluks.length) this.loadingTaluks = true;
     this.talukRefresh$.next({ silent });
   }
 
   private loadDistricts(silent: boolean, force: boolean): void {
+    // ⬇️ Districts endpoint is now open to USER (backend: hasAnyRole('ADMIN','USER'))
     if (!silent && !this.allDistricts.length) this.loadingDistricts = true;
     this.districtsRefresh$.next({ silent, force });
   }
@@ -484,6 +522,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
     setLoading: (value: boolean) => void,
     onData: (data: T) => void,
     silent = false,
+    sectionName = 'section',
   ): void {
     if (!silent) setLoading(true);
     if (silent) this.beginSilentRefresh();
@@ -492,7 +531,7 @@ export class ChallanDashboard implements OnInit, OnDestroy {
       .pipe(
         timeout(REQUEST_TIMEOUT_MS),
         catchError((err: unknown) => {
-          this.handleApiError(err);
+          this.handleApiError(err, sectionName);
           return of(null);
         }),
         takeUntil(this.destroy$),
@@ -522,8 +561,11 @@ export class ChallanDashboard implements OnInit, OnDestroy {
     this.refreshing = this.activeSilentRequests > 0;
   }
 
-  private handleApiError(err: unknown): void {
+  private handleApiError(err: unknown, section: string): void {
     if (err instanceof HttpErrorResponse) {
+      // Log the real error so you can debug the backend
+      console.error(`[Dashboard] ${section} request failed`, err);
+
       if (err.status === 401) {
         this.auth.logout();
         this.router.navigate(['/login']);
@@ -533,10 +575,22 @@ export class ChallanDashboard implements OnInit, OnDestroy {
         this.error = 'Access denied. This dashboard needs the ADMIN role.';
         return;
       }
-      if (!this.error) this.error = 'Could not load dashboard data. Check that the backend is running.';
+      if (err.status === 500) {
+        this.error = 'Some dashboard data could not be loaded due to a server error. Please try again later or contact support.';
+        return;
+      }
+      if (err.status === 0) {
+        this.error = 'Cannot reach the backend server. Please check your network connection.';
+        return;
+      }
+      if (!this.error) {
+        this.error = 'Could not load dashboard data. Please try again.';
+      }
       return;
     }
-    if (!this.error) this.error = 'Some dashboard data took too long to load.';
+    if (!this.error) {
+      this.error = 'Some dashboard data took too long to load.';
+    }
   }
 
   /* ---------- sessionStorage cache ---------- */

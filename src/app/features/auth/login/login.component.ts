@@ -151,6 +151,8 @@ export class LoginComponent implements OnInit, OnDestroy {
 
         if (res?.success && token) {
           this.authService.saveToken(token, !!rememberMe);
+          const role = res?.data?.roles?.[0];
+          if (role) localStorage.setItem('role', String(role));
           this.loginSuccess = true;
           this.redirectTimer = setTimeout(() => this.router.navigate(['/dashboard']), 1200);
           return;

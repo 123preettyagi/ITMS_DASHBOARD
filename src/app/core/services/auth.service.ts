@@ -4,6 +4,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { Observable, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { EndpointService } from './enpoint.service';
+import { raw } from 'express';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -53,6 +54,7 @@ export class AuthService {
   login(email: string, password: string): Observable<any> {
     return this.http.post<any>(this.endpoints.auth.login, { email, password }).pipe(
       tap(raw => console.log('🔎 [AuthService] Raw Backend Response:', raw)),
+      
       catchError(this.handleError)
     );
   }
